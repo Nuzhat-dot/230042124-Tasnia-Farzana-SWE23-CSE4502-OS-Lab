@@ -13,7 +13,7 @@ The lab sheets are in [`labs/`](labs/).
 |---|---|---|
 | 1 | Physical memory allocator | ✅ Done: 3 / 3 test groups pass |
 | 2 | Memory containers and page tables | ✅ Done: 2 / 2 test groups pass |
-| 3 | Virtual memory management | Not started |
+| 3 | Virtual memory management | ✅ Done: 4 / 4 test groups pass |
 | 4 | Kernel threads and scheduling | Not started |
 | 5 | Processes, traps and system calls | Not started |
 | 6 | Multiprocessor and synchronization | Not started |
@@ -111,6 +111,58 @@ Testing the MPTIntro layer...    All tests passed.
 LAB 2 RESULT: 2 / 2 test groups passed.
 ```
 
+## Lab 3: Virtual memory management
+
+Lab 3 builds per-process virtual address spaces on top of the Lab 2 page
+table functions. A virtual address is split into a page directory index
+(`PDX`, the top 10 bits) and a page table index (`PTX`, the next 10 bits).
+
+**MPTOp** ([`kern/vmm/MPTOp/MPTOp.c`](kern/vmm/MPTOp/MPTOp.c))
+- The `*_by_va` functions take a virtual address, split it with `PDX` and
+  `PTX`, and call the matching Lab 2 function.
+- `get_ptbl_entry_by_va` returns 0 and `rmv_ptbl_entry_by_va` does nothing
+  when the page directory entry is not present, so they never read through
+  a missing page table.
+- `idptbl_init` calls `container_init`, then fills the whole identity page
+  table. Kernel pages (below `VM_USERLO` or at or above `VM_USERHI`) get
+  `PTE_P | PTE_W | PTE_G`. The global bit keeps their TLB entries when `CR3`
+  changes, because every process maps the kernel the same way. User pages
+  get `PTE_P | PTE_W`.
+
+**MPTComm** ([`kern/vmm/MPTComm/MPTComm.c`](kern/vmm/MPTComm/MPTComm.c))
+- `pdir_init` gives every process the shared identity page tables for the
+  kernel range and clears its user range, so a new process starts with no
+  user mappings.
+- `alloc_ptbl` takes a page from the process's container, so it respects the
+  quota. It points the page directory entry at that page, then clears all
+  1024 entries, because a new page can hold old data.
+- `free_ptbl` removes the page directory entry and returns the page to the
+  container.
+
+**MPTKern** ([`kern/vmm/MPTKern/MPTKern.c`](kern/vmm/MPTKern/MPTKern.c))
+- `pdir_init_kern` also gives process 0 (the kernel) the identity map over
+  the user range.
+- `map_page` allocates a page table first when the page directory entry is
+  not present, then sets the page table entry. It returns the page table's
+  page index, or `MagicNumber` when no page table could be allocated.
+- `unmap_page` removes the page table entry only when it is present and
+  returns the old entry.
+
+**MPTNew** ([`kern/vmm/MPTNew/MPTNew.c`](kern/vmm/MPTNew/MPTNew.c))
+- `alloc_page` takes a physical page from the container and maps it at
+  `vaddr` with `map_page`. It returns `MagicNumber` when the container has no
+  page left.
+
+### Test result
+
+```
+Testing the MPTOp layer...    All tests passed.
+Testing the MPTComm layer...  All tests passed.
+Testing the MPTKern layer...  All tests passed.
+Testing the MPTNew layer...   All tests passed.
+LAB 3 RESULT: 4 / 4 test groups passed.
+```
+
 ## Building and running
 
 The project builds on Linux or Windows through WSL 2. Install the tools with
@@ -119,7 +171,8 @@ The project builds on Linux or Windows through WSL 2. Install the tools with
 ```bash
 make LAB=1 TEST=1            # build and run the Lab 1 tests
 make LAB=2 TEST=1            # build and run the Lab 2 tests
-make LAB=2 && make qemu-nox  # boot the kernel in the terminal
+make LAB=3 TEST=1            # build and run the Lab 3 tests
+make LAB=3 && make qemu-nox  # boot the kernel in the terminal
 ```
 
 To exit QEMU, press **Ctrl-a**, then **x**.
