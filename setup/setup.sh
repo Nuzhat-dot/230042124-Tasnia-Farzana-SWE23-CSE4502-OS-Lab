@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # CSE 4502 OS Lab: install and check the tools inside WSL 2 (Ubuntu) on Windows.
-# Run inside the Ubuntu terminal, from the CSE4502_OS_Lab directory:
-#     bash setup.sh
+# Run inside the Ubuntu terminal, from the mcertikos directory:
+#     bash setup/setup.sh
 set -e
 cd "$(dirname "$0")"
-. ./mcertikos/scripts/common_check.sh
+. ../scripts/common_check.sh
 
 case "$PWD" in
 	/mnt/*)

@@ -4,7 +4,7 @@
 
 This repository holds my work for the CSE 4502 OS Lab. All labs use one
 project, **mCertiKOS**, a small x86 teaching kernel. Each lab builds on the
-code from the previous labs. The original course notes are in [`README`](README).
+code from the previous labs. The original course notes are in [`setup/README`](setup/README).
 The lab sheets are in [`labs/`](labs/).
 
 ## Progress
@@ -166,7 +166,7 @@ LAB 3 RESULT: 4 / 4 test groups passed.
 ## Building and running
 
 The project builds on Linux or Windows through WSL 2. Install the tools with
-`setup.sh` (see [`SETUP.md`](SETUP.md)).
+`setup/setup.sh` (see [`setup/SETUP.md`](setup/SETUP.md)).
 
 ```bash
 make LAB=1 TEST=1            # build and run the Lab 1 tests
