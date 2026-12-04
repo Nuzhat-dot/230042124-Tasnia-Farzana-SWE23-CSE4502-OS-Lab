@@ -17,10 +17,15 @@
 void pdir_init_kern(unsigned int mbi_addr)
 {
     // TODO [Lab 3]: Define your local variables here.
+    unsigned int pde_index;
 
     pdir_init(mbi_addr);
 
     // TODO [Lab 3]
+    // pdir_init only identity-mapped the kernel range. Process 0 is the
+    // kernel, so it also gets the identity map over the user range.
+    for (pde_index = VM_USERLO_PDE; pde_index < VM_USERHI_PDE; pde_index++)
+        set_pdir_entry_identity(0, pde_index);
 }
 
 /**
@@ -35,7 +40,20 @@ unsigned int map_page(unsigned int proc_index, unsigned int vaddr,
                       unsigned int page_index, unsigned int perm)
 {
     // TODO [Lab 3]
-    return 0;
+    unsigned int pde = get_pdir_entry_by_va(proc_index, vaddr);
+    unsigned int ptbl_index;
+
+    if ((pde & PTE_P) == 0) {
+        // No page table covers this 4 MB region yet: allocate one.
+        ptbl_index = alloc_ptbl(proc_index, vaddr);
+        if (ptbl_index == 0)
+            return MagicNumber;
+    } else {
+        ptbl_index = pde >> 12;
+    }
+
+    set_ptbl_entry_by_va(proc_index, vaddr, page_index, perm);
+    return ptbl_index;
 }
 
 /**
@@ -49,5 +67,11 @@ unsigned int map_page(unsigned int proc_index, unsigned int vaddr,
 unsigned int unmap_page(unsigned int proc_index, unsigned int vaddr)
 {
     // TODO [Lab 3]
-    return 0;
+    unsigned int pte = get_ptbl_entry_by_va(proc_index, vaddr);
+
+    // Only remove a mapping that is still valid.
+    if ((pte & PTE_P) != 0)
+        rmv_ptbl_entry_by_va(proc_index, vaddr);
+
+    return pte;
 }
