@@ -14,7 +14,7 @@ The lab sheets are in [`labs/`](labs/).
 | 1 | Physical memory allocator | ✅ Done: 3 / 3 test groups pass |
 | 2 | Memory containers and page tables | ✅ Done: 2 / 2 test groups pass |
 | 3 | Virtual memory management | ✅ Done: 4 / 4 test groups pass |
-| 4 | Kernel threads and scheduling | Not started |
+| 4 | Kernel threads and scheduling | ✅ Done: 4 / 4 test groups pass |
 | 5 | Processes, traps and system calls | Not started |
 | 6 | Multiprocessor and synchronization | Not started |
 | 7 | Disk and file system | Not started |
@@ -163,6 +163,52 @@ Testing the MPTNew layer...   All tests passed.
 LAB 3 RESULT: 4 / 4 test groups passed.
 ```
 
+## Lab 4: Kernel threads and scheduling
+
+Lab 4 adds kernel threads and a round-robin scheduler. Each thread has a
+saved kernel context and a thread control block (TCB). The TCB holds the
+thread's state and the `prev` and `next` indices that link it into a queue.
+Queues store thread ids instead of pointers, and `NUM_IDS` means "none".
+
+**PKCtxNew** ([`kern/thread/PKCtxNew/PKCtxNew.c`](kern/thread/PKCtxNew/PKCtxNew.c))
+- `kctx_new` checks that the parent has enough quota left, then creates the
+  child's container with `alloc_mem_quota`. It returns `NUM_IDS` on failure.
+- It sets the child's `eip` to the entry point and its `esp` to the highest
+  address of the child's kernel stack, because the stack grows down.
+
+**PTCBInit** ([`kern/thread/PTCBInit/PTCBInit.c`](kern/thread/PTCBInit/PTCBInit.c))
+- `tcb_init` initializes all `NUM_IDS` TCBs as `TSTATE_DEAD` and not linked
+  into any queue.
+
+**PTQueueInit** ([`kern/thread/PTQueueInit/PTQueueInit.c`](kern/thread/PTQueueInit/PTQueueInit.c))
+- `tqueue_init` empties all `NUM_IDS + NUM_CPUS` queues. Queue `NUM_IDS + i`
+  is the ready queue of CPU `i`.
+- `tqueue_enqueue` adds a thread at the tail. In an empty queue, the thread
+  becomes both the head and the tail.
+- `tqueue_dequeue` removes and returns the head, or returns `NUM_IDS` when
+  the queue is empty.
+- `tqueue_remove` unlinks a thread from the head, the middle or the tail of
+  a queue.
+
+**PThread** ([`kern/thread/PThread/PThread.c`](kern/thread/PThread/PThread.c))
+- `thread_spawn` creates a thread with `kctx_new`, records its CPU, marks it
+  `TSTATE_READY` and adds it to the current CPU's ready queue.
+- `thread_yield` moves the running thread to the tail of the ready queue and
+  runs the thread at the head. If the current thread is the only ready one,
+  it gets itself back and no context switch happens.
+- Both functions change the scheduler state while holding `sched_lk`.
+  `thread_yield` releases the lock before it calls `kctx_switch`.
+
+### Test result
+
+```
+Testing the PKCtxNew layer...     All tests passed.
+Testing the PTCBInit layer...     All tests passed.
+Testing the PTQueueInit layer...  All tests passed.
+Testing the PThread layer...      All tests passed.
+LAB 4 RESULT: 4 / 4 test groups passed.
+```
+
 ## Building and running
 
 The project builds on Linux or Windows through WSL 2. Install the tools with
@@ -172,7 +218,8 @@ The project builds on Linux or Windows through WSL 2. Install the tools with
 make LAB=1 TEST=1            # build and run the Lab 1 tests
 make LAB=2 TEST=1            # build and run the Lab 2 tests
 make LAB=3 TEST=1            # build and run the Lab 3 tests
-make LAB=3 && make qemu-nox  # boot the kernel in the terminal
+make LAB=4 TEST=1            # build and run the Lab 4 tests
+make LAB=4 && make qemu-nox  # boot the kernel in the terminal
 ```
 
 To exit QEMU, press **Ctrl-a**, then **x**.

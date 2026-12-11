@@ -43,6 +43,13 @@ unsigned int thread_spawn(void *entry, unsigned int id, unsigned int quota)
     spinlock_acquire(&sched_lk);
 
     // TODO [Lab 4]
+    pid = kctx_new(entry, id, quota);
+    if (pid != NUM_IDS) {
+        // The new thread waits in this CPU's ready queue for its turn.
+        tcb_set_cpu(pid, get_pcpu_idx());
+        tcb_set_state(pid, TSTATE_READY);
+        tqueue_enqueue(NUM_IDS + get_pcpu_idx(), pid);
+    }
 
     spinlock_release(&sched_lk);
 
@@ -63,9 +70,28 @@ unsigned int thread_spawn(void *entry, unsigned int id, unsigned int quota)
  */
 void thread_yield(void)
 {
+    unsigned int old_pid, new_pid;
+    unsigned int ready_queue = NUM_IDS + get_pcpu_idx();
+
     spinlock_acquire(&sched_lk);
 
     // TODO [Lab 4]
+    old_pid = get_curid();
+
+    // The running thread goes to the back of the line ...
+    tcb_set_state(old_pid, TSTATE_READY);
+    tqueue_enqueue(ready_queue, old_pid);
+
+    // ... and the thread at the front runs next.
+    new_pid = tqueue_dequeue(ready_queue);
+    tcb_set_state(new_pid, TSTATE_RUN);
+    set_curid(new_pid);
+
+    spinlock_release(&sched_lk);
+
+    // If we were the only ready thread we got ourselves back: no switch.
+    if (old_pid != new_pid)
+        kctx_switch(old_pid, new_pid);
 }
 
 void sched_update(void)
